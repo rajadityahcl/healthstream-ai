@@ -6,6 +6,10 @@
 		"type": "AzureBlobFS",
 		"typeProperties": {
 			"url": "https://healthstreamlakeak01.dfs.core.windows.net"
+		},
+		"connectVia": {
+			"referenceName": "shir-hospital-dc",
+			"type": "IntegrationRuntimeReference"
 		}
 	}
 }
