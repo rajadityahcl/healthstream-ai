@@ -1,0 +1,11 @@
+{
+  "name": "ls_snowflake",
+  "properties": {
+    "type": "SnowflakeV2",
+    "typeProperties": {
+      "accountIdentifier": "<org>-<account>", "database": "HEALTHSTREAM", "warehouse": "WH_ETL",
+      "authenticationType": "KeyPair", "user": "SVC_ADF",
+      "privateKey": { "type": "AzureKeyVaultSecret", "store": { "referenceName": "ls_keyvault", "type": "LinkedServiceReference" }, "secretName": "snowflake-svc-adf-pk" }
+    }
+  }
+}

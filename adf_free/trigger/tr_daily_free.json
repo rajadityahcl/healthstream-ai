@@ -1,0 +1,8 @@
+{
+  "name": "tr_daily_free",
+  "properties": {
+    "type": "ScheduleTrigger",
+    "pipelines": [ { "pipelineReference": { "referenceName": "pl_master_free", "type": "PipelineReference" } } ],
+    "typeProperties": { "recurrence": { "frequency": "Day", "interval": 1, "startTime": "2026-11-01T07:00:00Z", "timeZone": "UTC" } }
+  }
+}

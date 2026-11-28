@@ -1,0 +1,12 @@
+{
+  "name": "ls_onprem_sqlserver",
+  "properties": {
+    "type": "SqlServer",
+    "description": "On-prem HospitalEDW reached through the Self-Hosted Integration Runtime (SHIR) installed inside the hospital network",
+    "connectVia": { "referenceName": "shir-hospital-dc", "type": "IntegrationRuntimeReference" },
+    "typeProperties": {
+      "connectionString": "Integrated Security=False;Data Source=edw-sql01.hospital.local;Initial Catalog=HospitalEDW;User ID=svc_adf",
+      "password": { "type": "AzureKeyVaultSecret", "store": { "referenceName": "ls_keyvault", "type": "LinkedServiceReference" }, "secretName": "edw-sql-password" }
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "name": "pl_master_free",
+  "properties": {
+    "description": "FREE TIER master: metadata-driven ingestion only (Azure SQL -> ADLS). Transformations run as a Databricks Job (databricks/job_healthstream.json).",
+    "parameters": {
+      "load_date": {
+        "type": "string",
+        "defaultValue": "@formatDateTime(utcnow(),'yyyy-MM-dd')"
+      }
+    },
+    "activities": [
+      {
+        "name": "ReadIngestionMetadata",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "JsonSource"
+          },
+          "dataset": {
+            "referenceName": "ds_adls_json_metadata",
+            "type": "DatasetReference"
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "ForEachTable",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "ReadIngestionMetadata",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('ReadIngestionMetadata').output.firstRow.tables",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 4,
+          "activities": [
+            {
+              "name": "ExecCopyTable",
+              "type": "ExecutePipeline",
+              "typeProperties": {
+                "pipeline": {
+                  "referenceName": "pl_copy_table_incremental_free",
+                  "type": "PipelineReference"
+                },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "schema": "@item().schema",
+                  "table": "@item().table",
+                  "entity": "@item().entity",
+                  "load_type": "@item().load_type",
+                  "watermark_column": "@coalesce(item().watermark_column,'last_updated')",
+                  "load_date": "@pipeline().parameters.load_date"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Trigger_Databricks_Job",
+        "type": "WebActivity",
+        "state": "Inactive",
+        "onInactiveMarkAs": "Succeeded",
+        "description": "OPTIONAL. Databricks Free Edition can't be an ADF linked service, so this calls the Jobs API run-now instead. Activate only if your workspace lets you create a personal access token (store it in Key Vault).",
+        "dependsOn": [
+          {
+            "activity": "ForEachTable",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "url": "https://<your-workspace>.cloud.databricks.com/api/2.1/jobs/run-now",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer <PAT from Key Vault>",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "job_id": 0,
+            "job_parameters": {
+              "load_date": "@pipeline().parameters.load_date"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

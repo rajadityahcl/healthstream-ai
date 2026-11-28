@@ -1,0 +1,18 @@
+{
+  "name": "healthstream_ai_daily",
+  "description": "Medallion + AI pipeline. Import via Workflows > Create job > ... > Edit as JSON (or `databricks jobs create --json @databricks/job_healthstream.json`). Set <GIT_URL> to your GitHub repo. Runs on serverless (Free Edition compatible).",
+  "git_source": { "git_url": "<GIT_URL e.g. https://github.com/rajadityahcl/healthstream-ai>", "git_provider": "gitHub", "git_branch": "main" },
+  "parameters": [ { "name": "load_date", "default": "" }, { "name": "generate_sample_data", "default": "no" } ],
+  "max_concurrent_runs": 1,
+  "tasks": [
+    { "task_key": "t00_setup",        "notebook_task": { "notebook_path": "databricks/notebooks/00_setup_free_edition", "source": "GIT" } },
+    { "task_key": "t01_bronze",       "depends_on": [ { "task_key": "t00_setup" } ],     "notebook_task": { "notebook_path": "databricks/notebooks/01_bronze_ingest", "source": "GIT" } },
+    { "task_key": "t02_silver_dq",    "depends_on": [ { "task_key": "t01_bronze" } ],    "notebook_task": { "notebook_path": "databricks/notebooks/02_silver_ai_data_quality", "source": "GIT" } },
+    { "task_key": "t03_silver_phi",   "depends_on": [ { "task_key": "t02_silver_dq" } ], "notebook_task": { "notebook_path": "databricks/notebooks/03_silver_phi_deidentify", "source": "GIT" } },
+    { "task_key": "t04_silver_icd",   "depends_on": [ { "task_key": "t03_silver_phi" } ],"notebook_task": { "notebook_path": "databricks/notebooks/04_silver_ai_icd10_mapping", "source": "GIT" } },
+    { "task_key": "t05_gold",         "depends_on": [ { "task_key": "t04_silver_icd" } ],"notebook_task": { "notebook_path": "databricks/notebooks/05_gold_existing_star_schema", "source": "GIT" } },
+    { "task_key": "t06_gold_ml",      "depends_on": [ { "task_key": "t05_gold" } ],      "notebook_task": { "notebook_path": "databricks/notebooks/06_gold_ai_claim_denial_risk", "source": "GIT" } },
+    { "task_key": "t07_publish",      "depends_on": [ { "task_key": "t06_gold_ml" } ],   "notebook_task": { "notebook_path": "databricks/notebooks/07_publish_to_snowflake", "source": "GIT" } }
+  ],
+  "email_notifications": { "on_failure": [ "<your-email>" ] }
+}

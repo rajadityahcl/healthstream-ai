@@ -1,0 +1,22 @@
+{
+  "name": "ds_azuresql_generic",
+  "properties": {
+    "type": "AzureSqlTable",
+    "linkedServiceName": {
+      "referenceName": "ls_source_azuresql",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "schema": {
+        "type": "string"
+      },
+      "table": {
+        "type": "string"
+      }
+    },
+    "typeProperties": {
+      "schema": "@dataset().schema",
+      "table": "@dataset().table"
+    }
+  }
+}

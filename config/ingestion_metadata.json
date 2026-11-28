@@ -1,0 +1,11 @@
+{
+  "comment": "Metadata-driven ingestion: add a table here instead of building a new pipeline. Lives in ADLS config container.",
+  "tables": [
+    { "schema": "dbo", "table": "patients",       "entity": "patients",       "load_type": "incremental", "watermark_column": "last_updated", "pk": "patient_id",   "contains_phi": true  },
+    { "schema": "dbo", "table": "providers",      "entity": "providers",      "load_type": "full",        "watermark_column": null,           "pk": "provider_id",  "contains_phi": false },
+    { "schema": "dbo", "table": "encounters",     "entity": "encounters",     "load_type": "incremental", "watermark_column": "last_updated", "pk": "encounter_id", "contains_phi": true  },
+    { "schema": "dbo", "table": "claims",         "entity": "claims",         "load_type": "incremental", "watermark_column": "last_updated", "pk": "claim_id",     "contains_phi": true  },
+    { "schema": "dbo", "table": "clinical_notes", "entity": "clinical_notes", "load_type": "incremental", "watermark_column": "last_updated", "pk": "note_id",      "contains_phi": true  },
+    { "schema": "edw", "table": "dim_diagnosis",  "entity": "ref_icd10",      "load_type": "full",        "watermark_column": null,           "pk": "icd10_code",   "contains_phi": false }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "ds_adls_parquet_landing",
+  "properties": {
+    "type": "Parquet",
+    "linkedServiceName": { "referenceName": "ls_adls_gen2", "type": "LinkedServiceReference" },
+    "parameters": { "entity": { "type": "string" }, "load_date": { "type": "string" } },
+    "typeProperties": {
+      "location": { "type": "AzureBlobFSLocation", "fileSystem": "landing",
+        "folderPath": { "value": "@concat('hospital_edw/', dataset().entity, '/load_date=', dataset().load_date)", "type": "Expression" } },
+      "compressionCodec": "snappy"
+    }
+  }
+}

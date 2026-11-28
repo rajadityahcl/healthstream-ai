@@ -1,0 +1,18 @@
+{
+  "name": "ls_source_azuresql",
+  "properties": {
+    "type": "AzureSqlDatabase",
+    "description": "FREE TIER variant: Azure SQL Database free offer stands in for the on-prem SQL Server. Uses the default Azure IR (no SHIR).",
+    "typeProperties": {
+      "server": "<your-server>.database.windows.net",
+      "database": "HospitalEDW",
+      "encrypt": "mandatory",
+      "authenticationType": "SQL",
+      "userName": "sqladmin",
+      "password": {
+        "type": "SecureString",
+        "value": "**set in ADF Studio, never commit**"
+      }
+    }
+  }
+}

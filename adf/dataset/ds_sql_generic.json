@@ -1,0 +1,9 @@
+{
+  "name": "ds_sql_generic",
+  "properties": {
+    "type": "SqlServerTable",
+    "linkedServiceName": { "referenceName": "ls_onprem_sqlserver", "type": "LinkedServiceReference" },
+    "parameters": { "schema": { "type": "string" }, "table": { "type": "string" } },
+    "typeProperties": { "schema": "@dataset().schema", "table": "@dataset().table" }
+  }
+}

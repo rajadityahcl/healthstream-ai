@@ -1,0 +1,8 @@
+{
+  "name": "ds_adls_json_metadata",
+  "properties": {
+    "type": "Json",
+    "linkedServiceName": { "referenceName": "ls_adls_gen2", "type": "LinkedServiceReference" },
+    "typeProperties": { "location": { "type": "AzureBlobFSLocation", "fileSystem": "config", "fileName": "ingestion_metadata.json" } }
+  }
+}

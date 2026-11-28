@@ -1,0 +1,8 @@
+{
+  "name": "tr_daily_0200",
+  "properties": {
+    "type": "ScheduleTrigger",
+    "pipelines": [ { "pipelineReference": { "referenceName": "pl_master_healthstream", "type": "PipelineReference" } } ],
+    "typeProperties": { "recurrence": { "frequency": "Day", "interval": 1, "startTime": "2026-11-01T07:00:00Z", "timeZone": "UTC" } }
+  }
+}

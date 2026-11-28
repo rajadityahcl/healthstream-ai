@@ -1,0 +1,159 @@
+{
+  "name": "pl_copy_table_incremental_free",
+  "properties": {
+    "description": "FREE TIER child pipeline: Azure SQL (free offer) -> ADLS landing parquet, watermark-based incremental load.",
+    "parameters": {
+      "schema": {
+        "type": "string"
+      },
+      "table": {
+        "type": "string"
+      },
+      "entity": {
+        "type": "string"
+      },
+      "load_type": {
+        "type": "string"
+      },
+      "watermark_column": {
+        "type": "string"
+      },
+      "load_date": {
+        "type": "string"
+      }
+    },
+    "activities": [
+      {
+        "name": "LookupOldWatermark",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": {
+              "value": "SELECT last_watermark FROM etl.watermark WHERE table_name = '@{pipeline().parameters.schema}.@{pipeline().parameters.table}'",
+              "type": "Expression"
+            }
+          },
+          "dataset": {
+            "referenceName": "ds_azuresql_generic",
+            "type": "DatasetReference",
+            "parameters": {
+              "schema": "etl",
+              "table": "watermark"
+            }
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "LookupNewWatermark",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": {
+              "value": "SELECT MAX(@{pipeline().parameters.watermark_column}) AS new_wm FROM @{pipeline().parameters.schema}.@{pipeline().parameters.table}",
+              "type": "Expression"
+            }
+          },
+          "dataset": {
+            "referenceName": "ds_azuresql_generic",
+            "type": "DatasetReference",
+            "parameters": {
+              "schema": "@pipeline().parameters.schema",
+              "table": "@pipeline().parameters.table"
+            }
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "CopyToLanding",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "LookupOldWatermark",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "LookupNewWatermark",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 120,
+          "timeout": "02:00:00"
+        },
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": {
+              "type": "Expression",
+              "value": "@if(equals(pipeline().parameters.load_type,'full'), concat('SELECT * FROM ', pipeline().parameters.schema, '.', pipeline().parameters.table), concat('SELECT * FROM ', pipeline().parameters.schema, '.', pipeline().parameters.table, ' WHERE ', pipeline().parameters.watermark_column, ' > ''', activity('LookupOldWatermark').output.firstRow.last_watermark, ''' AND ', pipeline().parameters.watermark_column, ' <= ''', activity('LookupNewWatermark').output.firstRow.new_wm, ''''))"
+            },
+            "partitionOption": "None"
+          },
+          "sink": {
+            "type": "ParquetSink"
+          },
+          "enableStaging": false,
+          "parallelCopies": 4
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_azuresql_generic",
+            "type": "DatasetReference",
+            "parameters": {
+              "schema": "@pipeline().parameters.schema",
+              "table": "@pipeline().parameters.table"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_adls_parquet_landing",
+            "type": "DatasetReference",
+            "parameters": {
+              "entity": "@pipeline().parameters.entity",
+              "load_date": "@pipeline().parameters.load_date"
+            }
+          }
+        ]
+      },
+      {
+        "name": "UpdateWatermark",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "CopyToLanding",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_source_azuresql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.usp_update_watermark",
+          "storedProcedureParameters": {
+            "table_name": {
+              "value": "@{pipeline().parameters.schema}.@{pipeline().parameters.table}",
+              "type": "String"
+            },
+            "new_wm": {
+              "value": "@{activity('LookupNewWatermark').output.firstRow.new_wm}",
+              "type": "DateTime"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

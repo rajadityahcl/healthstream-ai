@@ -1,0 +1,34 @@
+# Cortex Analyst semantic model (Snowflake-native text-to-SQL). Mirrors ai_agents/text_to_sql_agent.py
+name: healthstream_claims
+description: Hospital claims & encounters star schema with AI denial-risk scores
+tables:
+  - name: fact_claim_ai
+    base_table: { database: HEALTHSTREAM, schema: GOLD, table: VW_FACT_CLAIM_AI }
+    dimensions:
+      - { name: payer, expr: PAYER, data_type: varchar }
+      - { name: claim_status, expr: CLAIM_STATUS, data_type: varchar, sample_values: [PAID, DENIED, PENDING] }
+      - { name: cpt_code, expr: CPT_CODE, data_type: varchar }
+      - { name: risk_band, expr: RISK_BAND, data_type: varchar, sample_values: [LOW, MEDIUM, HIGH] }
+    measures:
+      - { name: billed_amount, expr: BILLED_AMT, data_type: number, default_aggregation: sum }
+      - { name: allowed_amount, expr: ALLOWED_AMT, data_type: number, default_aggregation: sum }
+      - { name: denial_risk, expr: DENIAL_RISK_SCORE, data_type: number, default_aggregation: avg }
+    filters:
+      - { name: denied, expr: "CLAIM_STATUS = 'DENIED'" }
+  - name: dim_provider
+    base_table: { database: HEALTHSTREAM, schema: GOLD, table: DIM_PROVIDER }
+    primary_key: { columns: [provider_sk] }
+    dimensions:
+      - { name: specialty, expr: SPECIALTY, data_type: varchar }
+      - { name: facility, expr: FACILITY, data_type: varchar }
+relationships:
+  - name: claim_to_provider
+    left_table: fact_claim_ai
+    right_table: dim_provider
+    relationship_columns: [{ left_column: provider_sk, right_column: provider_sk }]
+    join_type: left_outer
+    relationship_type: many_to_one
+verified_queries:
+  - name: denial rate by payer
+    question: What is the denial rate by payer?
+    sql: SELECT payer, AVG(IFF(claim_status='DENIED',1,0)) AS denial_rate FROM __fact_claim_ai GROUP BY payer

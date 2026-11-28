@@ -1,0 +1,1 @@
+{ "name": "ls_keyvault", "properties": { "type": "AzureKeyVault", "typeProperties": { "baseUrl": "https://kv-healthstream.vault.azure.net/" } } }
