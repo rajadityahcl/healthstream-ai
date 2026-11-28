@@ -93,6 +93,8 @@
 			{
 				"name": "NB_01_Bronze",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "ForEachTable",
@@ -125,6 +127,8 @@
 			{
 				"name": "NB_02_Silver_AI_DQ",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "NB_01_Bronze",
@@ -151,6 +155,8 @@
 			{
 				"name": "NB_03_Silver_PHI",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "NB_02_Silver_AI_DQ",
@@ -177,6 +183,8 @@
 			{
 				"name": "NB_04_AI_ICD_Mapping",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "NB_03_Silver_PHI",
@@ -203,6 +211,8 @@
 			{
 				"name": "NB_05_Gold_Model",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "NB_04_AI_ICD_Mapping",
@@ -229,6 +239,8 @@
 			{
 				"name": "NB_06_Claim_Risk_ML",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "NB_05_Gold_Model",
@@ -255,6 +267,8 @@
 			{
 				"name": "NB_07_Publish_Snowflake",
 				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Failed",
 				"dependsOn": [
 					{
 						"activity": "NB_06_Claim_Risk_ML",
@@ -282,6 +296,8 @@
 				"name": "AI_Failure_Triage",
 				"description": "Fires if ANY stage fails. Azure Function hosts ai_agents/pipeline_triage_agent.py: classifies root cause, suggests fix, opens ticket / Teams message.",
 				"type": "WebActivity",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "ForEachTable",
