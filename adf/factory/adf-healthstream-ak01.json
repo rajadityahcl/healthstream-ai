@@ -1,0 +1,16 @@
+{
+	"name": "adf-healthstream-ak01",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "eastus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "e892e12d-7409-4b18-8ad5-c9c1644c8e68",
+		"tenantId": "0c1ec144-2bd1-49ea-bca3-5499b53d19c5"
+	}
+}

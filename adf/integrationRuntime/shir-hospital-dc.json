@@ -1,0 +1,6 @@
+{
+	"name": "shir-hospital-dc",
+	"properties": {
+		"type": "SelfHosted"
+	}
+}
