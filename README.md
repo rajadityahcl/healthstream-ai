@@ -1,4 +1,4 @@
-# HealthStream AI — Injecting AI into an Existing Healthcare Data Platform
+# HealthStream AI - Injecting AI into an Existing Healthcare Data Platform
 
 **Scenario:** A hospital network is migrating its on-prem SQL Server EDW (claims, encounters, clinical notes) to Azure + Snowflake.
 The star schema **already exists** and Power BI / finance depend on it.
