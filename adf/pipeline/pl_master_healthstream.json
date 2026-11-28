@@ -81,7 +81,7 @@
 										"type": "Expression"
 									},
 									"load_date": {
-										"value": "@pipeline().parameters.load_date",
+										"value": "@if(empty(pipeline().parameters.load_date), formatDateTime(utcnow(),'yyyy-MM-dd'), pipeline().parameters.load_date)",
 										"type": "Expression"
 									}
 								}
