@@ -1,65 +1,355 @@
 {
-  "name": "pl_master_healthstream",
-  "properties": {
-    "description": "Master orchestrator: metadata-driven ingest -> Databricks medallion (with AI steps) -> Snowflake gold load. On any failure, calls the AI triage agent.",
-    "parameters": { "load_date": { "type": "string", "defaultValue": "@formatDateTime(utcnow(),'yyyy-MM-dd')" } },
-    "activities": [
-      {
-        "name": "ReadIngestionMetadata", "type": "Lookup",
-        "typeProperties": { "source": { "type": "JsonSource" }, "dataset": { "referenceName": "ds_adls_json_metadata", "type": "DatasetReference" }, "firstRowOnly": true }
-      },
-      {
-        "name": "ForEachTable", "type": "ForEach",
-        "dependsOn": [ { "activity": "ReadIngestionMetadata", "dependencyConditions": ["Succeeded"] } ],
-        "typeProperties": {
-          "items": { "value": "@activity('ReadIngestionMetadata').output.firstRow.tables", "type": "Expression" },
-          "isSequential": false, "batchCount": 4,
-          "activities": [ {
-            "name": "ExecCopyTable", "type": "ExecutePipeline",
-            "typeProperties": {
-              "pipeline": { "referenceName": "pl_copy_table_incremental", "type": "PipelineReference" }, "waitOnCompletion": true,
-              "parameters": { "schema": "@item().schema", "table": "@item().table", "entity": "@item().entity", "load_type": "@item().load_type",
-                              "watermark_column": "@coalesce(item().watermark_column,'last_updated')", "load_date": "@pipeline().parameters.load_date" }
-            }
-          } ]
-        }
-      },
-      { "name": "NB_01_Bronze", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "ForEachTable", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/01_bronze_ingest", "baseParameters": { "load_date": "@pipeline().parameters.load_date" } } },
-      { "name": "NB_02_Silver_AI_DQ", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "NB_01_Bronze", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/02_silver_ai_data_quality" } },
-      { "name": "NB_03_Silver_PHI", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "NB_02_Silver_AI_DQ", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/03_silver_phi_deidentify" } },
-      { "name": "NB_04_AI_ICD_Mapping", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "NB_03_Silver_PHI", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/04_silver_ai_icd10_mapping" } },
-      { "name": "NB_05_Gold_Model", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "NB_04_AI_ICD_Mapping", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/05_gold_existing_star_schema" } },
-      { "name": "NB_06_Claim_Risk_ML", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "NB_05_Gold_Model", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/06_gold_ai_claim_denial_risk" } },
-      { "name": "NB_07_Publish_Snowflake", "type": "DatabricksNotebook", "dependsOn": [ { "activity": "NB_06_Claim_Risk_ML", "dependencyConditions": ["Succeeded"] } ],
-        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
-        "typeProperties": { "notebookPath": "/Repos/healthstream-ai/databricks/notebooks/07_publish_to_snowflake" } },
-      {
-        "name": "AI_Failure_Triage", "type": "WebActivity",
-        "description": "Fires if ANY stage fails. Azure Function hosts ai_agents/pipeline_triage_agent.py: classifies root cause, suggests fix, opens ticket / Teams message.",
-        "dependsOn": [
-          { "activity": "ForEachTable", "dependencyConditions": ["Failed"] },
-          { "activity": "NB_02_Silver_AI_DQ", "dependencyConditions": ["Failed"] },
-          { "activity": "NB_05_Gold_Model", "dependencyConditions": ["Failed"] },
-          { "activity": "NB_07_Publish_Snowflake", "dependencyConditions": ["Failed"] }
-        ],
-        "typeProperties": {
-          "url": "https://func-healthstream-ai.azurewebsites.net/api/triage", "method": "POST",
-          "authentication": { "type": "MSI", "resource": "api://func-healthstream-ai" },
-          "body": { "value": "@json(concat('{\"pipeline\":\"', pipeline().Pipeline, '\",\"run_id\":\"', pipeline().RunId, '\",\"factory\":\"', pipeline().DataFactory, '\"}'))", "type": "Expression" }
-        }
-      }
-    ]
-  }
+	"name": "pl_master_healthstream",
+	"properties": {
+		"description": "Master orchestrator: metadata-driven ingest -> Databricks medallion (with AI steps) -> Snowflake gold load. On any failure, calls the AI triage agent.",
+		"activities": [
+			{
+				"name": "ReadIngestionMetadata",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "JsonSource"
+					},
+					"dataset": {
+						"referenceName": "ds_adls_json_metadata",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": true
+				}
+			},
+			{
+				"name": "ForEachTable",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "ReadIngestionMetadata",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('ReadIngestionMetadata').output.firstRow.tables",
+						"type": "Expression"
+					},
+					"isSequential": false,
+					"batchCount": 4,
+					"activities": [
+						{
+							"name": "ExecCopyTable",
+							"type": "ExecutePipeline",
+							"dependsOn": [],
+							"policy": {
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"pipeline": {
+									"referenceName": "pl_copy_table_incremental",
+									"type": "PipelineReference"
+								},
+								"waitOnCompletion": true,
+								"parameters": {
+									"schema": {
+										"value": "@item().schema",
+										"type": "Expression"
+									},
+									"table": {
+										"value": "@item().table",
+										"type": "Expression"
+									},
+									"entity": {
+										"value": "@item().entity",
+										"type": "Expression"
+									},
+									"load_type": {
+										"value": "@item().load_type",
+										"type": "Expression"
+									},
+									"watermark_column": {
+										"value": "@coalesce(item().watermark_column,'last_updated')",
+										"type": "Expression"
+									},
+									"load_date": {
+										"value": "@if(empty(pipeline().parameters.load_date), formatDateTime(utcnow(),'yyyy-MM-dd'), pipeline().parameters.load_date)",
+										"type": "Expression"
+									}
+								}
+							}
+						}
+					]
+				}
+			},
+			{
+				"name": "NB_01_Bronze",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "ForEachTable",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/01_bronze_ingest",
+					"baseParameters": {
+						"load_date": {
+							"value": "@pipeline().parameters.load_date",
+							"type": "Expression"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "NB_02_Silver_AI_DQ",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "NB_01_Bronze",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/02_silver_ai_data_quality"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "NB_03_Silver_PHI",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "NB_02_Silver_AI_DQ",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/03_silver_phi_deidentify"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "NB_04_AI_ICD_Mapping",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "NB_03_Silver_PHI",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/04_silver_ai_icd10_mapping"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "NB_05_Gold_Model",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "NB_04_AI_ICD_Mapping",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/05_gold_existing_star_schema"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "NB_06_Claim_Risk_ML",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "NB_05_Gold_Model",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/06_gold_ai_claim_denial_risk"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "NB_07_Publish_Snowflake",
+				"type": "DatabricksNotebook",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Failed",
+				"dependsOn": [
+					{
+						"activity": "NB_06_Claim_Risk_ML",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": "/Repos/healthstream-ai/databricks/notebooks/07_publish_to_snowflake"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "AI_Failure_Triage",
+				"description": "Fires if ANY stage fails. Azure Function hosts ai_agents/pipeline_triage_agent.py: classifies root cause, suggests fix, opens ticket / Teams message.",
+				"type": "WebActivity",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [
+					{
+						"activity": "ForEachTable",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "NB_02_Silver_AI_DQ",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "NB_05_Gold_Model",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "NB_07_Publish_Snowflake",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"policy": {
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"url": "https://func-healthstream-ai.azurewebsites.net/api/triage",
+					"body": {
+						"value": "@json(concat('{\"pipeline\":\"', pipeline().Pipeline, '\",\"run_id\":\"', pipeline().RunId, '\",\"factory\":\"', pipeline().DataFactory, '\"}'))",
+						"type": "Expression"
+					},
+					"authentication": {
+						"type": "MSI",
+						"resource": "api://func-healthstream-ai"
+					}
+				}
+			}
+		],
+		"parameters": {
+			"load_date": {
+				"type": "string"
+			}
+		},
+		"annotations": []
+	}
 }

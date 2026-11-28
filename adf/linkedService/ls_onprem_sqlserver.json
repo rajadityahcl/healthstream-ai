@@ -1,12 +1,22 @@
 {
-  "name": "ls_onprem_sqlserver",
-  "properties": {
-    "type": "SqlServer",
-    "description": "On-prem HospitalEDW reached through the Self-Hosted Integration Runtime (SHIR) installed inside the hospital network",
-    "connectVia": { "referenceName": "shir-hospital-dc", "type": "IntegrationRuntimeReference" },
-    "typeProperties": {
-      "connectionString": "Integrated Security=False;Data Source=edw-sql01.hospital.local;Initial Catalog=HospitalEDW;User ID=svc_adf",
-      "password": { "type": "AzureKeyVaultSecret", "store": { "referenceName": "ls_keyvault", "type": "LinkedServiceReference" }, "secretName": "edw-sql-password" }
-    }
-  }
+	"name": "ls_onprem_sqlserver",
+	"type": "Microsoft.DataFactory/factories/linkedservices",
+	"properties": {
+		"description": "On-prem HospitalEDW reached through the Self-Hosted Integration Runtime (SHIR) installed inside the hospital network",
+		"annotations": [],
+		"type": "SqlServer",
+		"typeProperties": {
+			"server": "localhost",
+			"database": "HospitalEDW",
+			"encrypt": "mandatory",
+			"trustServerCertificate": true,
+			"authenticationType": "SQL",
+			"userName": "svc_adf",
+			"encryptedCredential": "eyJDcmVkZW50aWFsSWQiOiJjNjZmODBmNS03MmQ2LTQ4ODgtOTFiMi05M2Y2MzQ3Nzc2ZDUiLCJWZXJzaW9uIjoiMi4wIiwiQ2xhc3NUeXBlIjoiTWljcm9zb2Z0LkRhdGFQcm94eS5Db3JlLkludGVyU2VydmljZURhdGFDb250cmFjdC5DcmVkZW50aWFsU1UwNkNZMTQifQ=="
+		},
+		"connectVia": {
+			"referenceName": "shir-hospital-dc",
+			"type": "IntegrationRuntimeReference"
+		}
+	}
 }
