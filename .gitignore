@@ -19,3 +19,7 @@ export/
 *.p8
 *.pub
 .env
+
+# dashboard: commit the small synthetic demo snapshot, never real secrets
+!app/demo.duckdb
+.streamlit/secrets.toml
