@@ -1,8 +1,11 @@
 {
-  "name": "ls_adls_gen2",
-  "properties": {
-    "type": "AzureBlobFS",
-    "description": "ADLS Gen2 lake: containers landing / bronze / silver / gold. Auth via ADF managed identity (no keys).",
-    "typeProperties": { "url": "https://healthstreamlake.dfs.core.windows.net" }
-  }
+	"name": "ls_adls_gen2",
+	"properties": {
+		"description": "ADLS Gen2 lake: containers landing / bronze / silver / gold. Auth via ADF managed identity (no keys).",
+		"annotations": [],
+		"type": "AzureBlobFS",
+		"typeProperties": {
+			"url": "https://healthstreamlakeak01.dfs.core.windows.net"
+		}
+	}
 }
