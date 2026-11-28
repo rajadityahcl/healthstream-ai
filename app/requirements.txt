@@ -1,0 +1,8 @@
+# Streamlit Community Cloud installs this file (it sits next to streamlit_app.py)
+streamlit>=1.50
+altair>=5
+pandas>=2.0
+duckdb>=1.0
+scikit-learn>=1.3
+snowflake-connector-python[pandas]>=3.10   # only used if [snowflake] secrets are set
+cryptography
